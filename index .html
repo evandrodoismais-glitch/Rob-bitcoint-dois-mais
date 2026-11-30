@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robô Bitcoin 2+</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:white;font-family:Arial,sans-serif;padding:18px}
+h1{text-align:center;color:#f9ba35;font-size:27px}
+.sub{text-align:center;color:#aab7c8}
+.card{background:#202d40;border-radius:16px;padding:20px;margin:15px 0}
+.label{color:#b5c4d6;font-size:14px}
+.value{font-size:28px;font-weight:bold;margin:10px 0}
+button{border:0;border-radius:10px;padding:15px;font-size:16px;font-weight:bold;cursor:pointer}
+input{width:100%;padding:15px;border-radius:9px;border:0;font-size:18px;margin:10px 0}
+.green{background:#19bd79;color:white}
+.red{background:#e85159;color:white}
+.blue{background:#398cff;color:white;width:100%}
+.buttons{display:flex;gap:10px}
+.buttons button{flex:1}
+small{color:#aab7c8}
+#history{font-size:14px;line-height:1.9;overflow-wrap:anywhere}
+.footer{text-align:center;color:#8495aa;font-size:12px;margin:25px 0}
+</style>
+</head>
+<body>
+
+<h1>🤖 ROBÔ BITCOIN 2+</h1>
+<p class="sub">Simulador de Investimentos</p>
+
+<div class="card">
+<div class="label">💰 Saldo disponível</div>
+<div class="value" id="balance">R$ 300,00</div>
+</div>
+
+<div class="card">
+<div class="label">₿ Cotação do Bitcoin</div>
+<div class="value" id="price">Consultando...</div>
+<small id="status">Aguardando atualização</small>
+<br><br>
+<button class="blue" onclick="updatePrice()">🔄 Atualizar cotação</button>
+</div>
+
+<div class="card">
+<div class="label">📊 Seu patrimônio total</div>
+<div class="value" id="total">R$ 300,00</div>
+
+<div class="label">Resultado acumulado</div>
+<div class="value" id="profit">R$ 0,00</div>
+
+<div class="label">Bitcoin acumulado</div>
+<div class="value" id="btc">0 BTC</div>
+</div>
+
+<div class="card">
+<h3>📈 Simular operação</h3>
+<label>Valor da operação em reais</label>
+<input id="amount" type="number" min="0.01" step="0.01"
+placeholder="Ex.: 50,00">
+
+<div class="buttons">
+<button class="green" onclick="buy()">COMPRAR</button>
+<button class="red" onclick="sell()">VENDER</button>
+</div>
+<br>
+<small>Operações fictícias. Nenhum dinheiro real é utilizado.</small>
+</div>
+
+<div class="card">
+<h3>📋 Histórico de operações</h3>
+<div id="history">Nenhuma operação realizada.</div>
+</div>
+
+<div class="card">
+<button class="blue" onclick="reset()">Reiniciar simulação</button>
+</div>
+
+<p class="footer">
+ROBÔ BITCOIN 2+ © 2026<br>
+Sistema educativo de simulação.<br>
+Não realiza operações financeiras reais.
+</p>
+
+<script>
+const money = n => new Intl.NumberFormat('pt-BR',{
+style:'currency',currency:'BRL'
+}).format(n);
+
+const key = 'roboBitcoin2Mais';
+let saved;
+try { saved = JSON.parse(localStorage.getItem(key)); }
+catch(e) { saved = null; }
+
+let balance = Number(saved?.balance ?? 300);
+let btc = Number(saved?.btc ?? 0);
+let history = Array.isArray(saved?.history) ? saved.history : [];
+let price = 0;
+
+function save(){
+ localStorage.setItem(key,JSON.stringify({balance,btc,history}));
+}
+
+function render(){
+ document.getElementById('balance').innerText=money(balance);
+ document.getElementById('btc').innerText=btc.toFixed(8)+' BTC';
+ let total=balance+btc*price;
+ document.getElementById('total').innerText=price?money(total):'Aguardando cotação';
+ let result=total-300;
+ let p=document.getElementById('profit');
+ p.innerText=price?money(result):'Aguardando cotação';
+ p.style.color=result>=0?'#19bd79':'#e85159';
+ document.getElementById('history').innerHTML=history.length
+ ? history.map(h=>'<div>'+h+'</div>').join('')
+ : 'Nenhuma operação realizada.';
+}
+
+async function updatePrice(){
+ const status=document.getElementById('status');
+ status.innerText='Consultando cotação...';
+ try{
+  const response=await fetch(
+   'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=brl',
+   {cache:'no-store'}
+  );
+  if(!response.ok)throw Error('Falha na consulta');
+  const data=await response.json();
+  const value=Number(data.bitcoin?.brl);
+  if(!Number.isFinite(value)||value<=0)throw Error('Cotação inválida');
+  price=value;
+  document.getElementById('price').innerText=money(price);
+  status.innerText='Cotação consultada em '+new Date().toLocaleTimeString('pt-BR');
+ }catch(e){
+  status.innerText='Cotação indisponível. Tente novamente.';
+  if(!price)document.getElementById('price').innerText='Indisponível';
+ }
+ render();
+}
+
+function amountValue(){
+ const a=Number(document.getElementById('amount').value);
+ if(!Number.isFinite(a)||a<=0){
+  alert('Digite um valor válido.');
+  return null;
+ }
+ if(!price){
+  alert('Atualize a cotação antes de operar.');
+  return null;
+ }
+ return a;
+}
+
+function addHistory(type,amount){
+ const time=new Date().toLocaleString('pt-BR');
+ history.unshift(type+' | '+money(amount)+' | BTC a '+money(price)+' | '+time);
+ save();
+ render();
+}
+
+function buy(){
+ const a=amountValue();
+ if(a===null)return;
+ if(a>balance+0.000001){
+  alert('Saldo fictício insuficiente.');
+  return;
+ }
+ balance=Math.max(0,balance-a);
+ btc+=a/price;
+ addHistory('🟢 COMPRA',a);
+ document.getElementById('amount').value='';
+ alert('Compra fictícia realizada!');
+}
+
+function sell(){
+ const a=amountValue();
+ if(a===null)return;
+ if(a>btc*price+0.000001){
+  alert('Você não possui Bitcoin suficiente.');
+  return;
+ }
+ btc=Math.max(0,btc-a/price);
+ balance+=a;
+ addHistory('🔴 VENDA',a);
+ document.getElementById('amount').value='';
+ alert('Venda fictícia realizada!');
+}
+
+function reset(){
+ if(confirm('Deseja reiniciar a simulação com R$ 300,00?')){
+  balance=300;
+  btc=0;
+  history=[];
+  save();
+  render();
+ }
+}
+
+render();
+updatePrice();
+</script>
+
+</body>
+</html>
