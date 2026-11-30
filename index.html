@@ -288,5 +288,79 @@ async function analisarIA() {
  }
 }
 </script>
-</body>
+</body><script>
+const monitor = document.createElement("div");
+monitor.className = "card";
+
+monitor.innerHTML = `
+<h2>📡 MONITORAMENTO AUTOMÁTICO</h2>
+<p>🤖 Robô Bitcoin 2+ — Moderado</p>
+<p>⏱️ Intervalo: 5 minutos</p>
+<h3 id="monitorStatus">🟢 Monitoramento ativo</h3>
+<p id="monitorHora">Preparando análise...</p>
+<p id="monitorAlerta">Aguardando sinais.</p>
+<p><small>Operações somente com autorização.</small></p>
+`;
+
+document.querySelector(".footer").before(monitor);
+
+let ultimoSinal = "";
+let proximaAnalise = Date.now();
+
+async function executarMonitoramento() {
+ proximaAnalise = Date.now() + 300000;
+
+ const hora = document.getElementById("monitorHora");
+ const alerta = document.getElementById("monitorAlerta");
+
+ hora.innerText = "🔄 Analisando o mercado...";
+
+ await analisarIA();
+
+ const sinal = document.getElementById("sinalIA").innerText;
+
+ hora.innerText = "Última análise: " +
+ new Date().toLocaleTimeString("pt-BR");
+
+ if (sinal.includes("COMPRA") ||
+     sinal.includes("VENDA")) {
+
+  if (sinal !== ultimoSinal) {
+   alerta.innerText =
+   "🔔 NOVO SINAL: " + sinal +
+   " — Verifique antes de operar.";
+  }
+
+ } else {
+  alerta.innerText = "🟡 Nenhum sinal operacional.";
+ }
+
+ ultimoSinal = sinal;
+}
+
+setInterval(() => {
+ const restante = Math.max(
+  0,
+  Math.ceil((proximaAnalise - Date.now()) / 1000)
+ );
+
+ document.getElementById("monitorStatus").innerText =
+ "🟢 Próxima análise em " +
+ Math.floor(restante / 60) + "m " +
+ (restante % 60) + "s";
+
+ if (Date.now() >= proximaAnalise &&
+     !document.hidden) {
+  executarMonitoramento();
+ }
+}, 1000);
+
+document.addEventListener("visibilitychange", () => {
+ if (!document.hidden && Date.now() >= proximaAnalise) {
+  executarMonitoramento();
+ }
+});
+
+executarMonitoramento();
+</script>
 </html>
