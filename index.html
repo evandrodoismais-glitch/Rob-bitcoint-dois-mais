@@ -198,6 +198,95 @@ function reset(){
 render();
 updatePrice();
 </script>
+<script>
+const painelIA = document.createElement("div");
+painelIA.className = "card";
+painelIA.innerHTML = `
+<h2>🤖 ROBÔ INTELIGENTE 2+</h2>
+<p>Estratégia: Moderada</p>
+<p>Indicadores: RSI + Médias Móveis</p>
+<h2 id="sinalIA">🟡 AGUARDAR</h2>
+<p id="motivoIA">Clique para analisar o mercado.</p>
+<button class="blue" onclick="analisarIA()">
+🧠 ANALISAR BITCOIN
+</button>
+<p><small>Os sinais são experimentais.
+Nenhuma operação é executada automaticamente.</small></p>
+`;
 
+document.querySelector(".footer").before(painelIA);
+
+async function analisarIA() {
+ const sinal = document.getElementById("sinalIA");
+ const motivo = document.getElementById("motivoIA");
+
+ sinal.innerText = "🔄 ANALISANDO...";
+ motivo.innerText = "Consultando dados históricos...";
+
+ try {
+  const url =
+   "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=brl&days=30";
+
+  const resposta = await fetch(url);
+
+  if (!resposta.ok) {
+   throw new Error("Consulta indisponível");
+  }
+
+  const dados = await resposta.json();
+  const precos = dados.prices.map(p => p[1]);
+
+  if (precos.length < 22) {
+   throw new Error("Dados insuficientes");
+  }
+
+  const media = (lista, periodo) => {
+   const valores = lista.slice(-periodo);
+   return valores.reduce((a,b) => a+b,0)/periodo;
+  };
+
+  const curta = media(precos,7);
+  const longa = media(precos,21);
+
+  let ganhos = 0;
+  let perdas = 0;
+
+  for(let i=precos.length-14;i<precos.length;i++){
+   const diferenca = precos[i]-precos[i-1];
+   if(diferenca>0) ganhos+=diferenca;
+   else perdas-=diferenca;
+  }
+
+  let rsi;
+
+  if(perdas===0){
+   rsi=ganhos===0 ? 50 : 100;
+  }else{
+   rsi=100-(100/(1+ganhos/perdas));
+  }
+
+  if(curta>longa && rsi>=40 && rsi<=60){
+   sinal.innerText="🟢 POSSÍVEL COMPRA";
+   motivo.innerText=
+    "Tendência positiva. RSI: "+rsi.toFixed(1);
+  }
+  else if(curta<longa && rsi<40){
+   sinal.innerText="🔴 POSSÍVEL VENDA";
+   motivo.innerText=
+    "Tendência negativa. RSI: "+rsi.toFixed(1);
+  }
+  else{
+   sinal.innerText="🟡 AGUARDAR";
+   motivo.innerText=
+    "Sem sinal definido. RSI: "+rsi.toFixed(1);
+  }
+
+ }catch(erro){
+  sinal.innerText="⚠️ ANÁLISE INDISPONÍVEL";
+  motivo.innerText=
+   "Não foi possível consultar os dados. Tente novamente.";
+ }
+}
+</script>
 </body>
 </html>
